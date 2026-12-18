@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+	<title>Гуси-Лебеді — доставка їжі додому</title>
+	<link href="https://fonts.googleapis.com/css?family=Roboto:400,700&display=swap&subset=cyrillic" rel="stylesheet" />
+	<link rel="stylesheet" href="css/normalize.css" />
+	<link rel="stylesheet" href="css/style.css" />
+</head>
+
+<body>
+	<div class="container">
+		<header class="header">
+			<a href="index.html" class="logo">
+				<img src="img/icon/logo.svg" alt="Logo" />
+			</a>
+			<label class="address">
+				<input type="text" class="input input-address" placeholder="Адреса доставки" />
+			</label>
+			<div class="buttons">
+				<span class="user-name"></span>
+				<button class="button button-primary button-auth">
+					<span class="button-auth-svg"></span>
+					<span class="button-text">Війти</span>
+				</button>
+				<button class="button button-cart" id="cart-button">
+					<span class="button-cart-svg"></span>
+					<span class="button-text">Кошик</span>
+				</button>
+				<button class="button button-primary button-out">
+					<span class="button-text">Вийти</span>
+					<span class="button-out-svg"></span>
+				</button>
+			</div>
+		</header>
+	</div>
+
+	<main class="main">
+		<div class="container">
+			<section class="menu">
+				<div class="section-heading">
+					<h2 class="section-title restaurant-title">Гуси-Лебеді</h2>
+					<div class="card-info">
+						<div class="rating">
+							4.5
+						</div>
+						<div class="price">От 300 ₴</div>
+						<div class="category">Українські страви</div>
+					</div>
+				</div>
+				<div class="cards cards-menu">
+					<div class="card">
+						<img src="img/gusi-lebedi/squid.jpg" alt="image" class="card-image" />
+						<div class="card-text">
+							<div class="card-heading">
+								<h3 class="card-title card-title-reg">Кальмар на грилі</h3>
+							</div>
+							<div class="card-info">
+								<div class="ingredients">Філе кальмара на грилі, запечений лимон, чебрець, зелень.</div>
+							</div>
+							<div class="card-buttons">
+								<button class="button button-primary button-add-cart">
+									<span class="button-card-text">У кошик</span>
+									<span class="button-cart-svg"></span>
+								</button>
+								<strong class="card-price-bold">260 ₴</strong>
+							</div>
+						</div>
+					</div>
+
+					<div class="card">
+						<img src="img/gusi-lebedi/zander.jpg" alt="image" class="card-image" />
+						<div class="card-text">
+							<div class="card-heading">
+								<h3 class="card-title card-title-reg">Судак запечений</h3>
+							</div>
+							<div class="card-info">
+								<div class="ingredients">Філе судака під сирною скоринкою, картопля, кріп, лимон.</div>
+							</div>
+							<div class="card-buttons">
+								<button class="button button-primary button-add-cart">
+									<span class="button-card-text">У кошик</span>
+									<span class="button-cart-svg"></span>
+								</button>
+								<strong class="card-price-bold">295 ₴</strong>
+							</div>
+						</div>
+					</div>
+
+					<div class="card">
+						<img src="img/gusi-lebedi/calf-sauce.jpg" alt="image" class="card-image" />
+						<div class="card-text">
+							<div class="card-heading">
+								<h3 class="card-title card-title-reg">Телятина у соусі</h3>
+							</div>
+							<div class="card-info">
+								<div class="ingredients">Тушкована телятина з грибами у вершковому соусі, картопляне пюре, огірок.</div>
+							</div>
+							<div class="card-buttons">
+								<button class="button button-primary button-add-cart">
+									<span class="button-card-text">У кошик</span>
+									<span class="button-cart-svg"></span>
+								</button>
+								<strong class="card-price-bold">310 ₴</strong>
+							</div>
+						</div>
+					</div>
+
+					<div class="card">
+						<img src="img/gusi-lebedi/chick.jpg" alt="image" class="card-image" />
+						<div class="card-text">
+							<div class="card-heading">
+								<h3 class="card-title card-title-reg">Шашлик курячий</h3>
+							</div>
+							<div class="card-info">
+								<div class="ingredients">Куряче філе на шампурі, маринована цибуля, томати, огірок, зелень.</div>
+							</div>
+							<div class="card-buttons">
+								<button class="button button-primary button-add-cart">
+									<span class="button-card-text">У кошик</span>
+									<span class="button-cart-svg"></span>
+								</button>
+								<strong class="card-price-bold">230 ₴</strong>
+							</div>
+						</div>
+					</div>
+
+					<div class="card">
+						<img src="img/gusi-lebedi/chicken-soup.jpg" alt="image" class="card-image" />
+						<div class="card-text">
+							<div class="card-heading">
+								<h3 class="card-title card-title-reg">Курячий бульйон</h3>
+							</div>
+							<div class="card-info">
+								<div class="ingredients">Домашня локшина, куряче м'ясо, перепелині яйця, морква, зелень.</div>
+							</div>
+							<div class="card-buttons">
+								<button class="button button-primary button-add-cart">
+									<span class="button-card-text">У кошик</span>
+									<span class="button-cart-svg"></span>
+								</button>
+								<strong class="card-price-bold">145 ₴</strong>
+							</div>
+						</div>
+					</div>
+
+					<div class="card">
+						<img src="img/gusi-lebedi/dumplings.jpg" alt="image" class="card-image" />
+						<div class="card-text">
+							<div class="card-heading">
+								<h3 class="card-title card-title-reg">Вареники домашні</h3>
+							</div>
+							<div class="card-info">
+								<div class="ingredients">Вареники з картоплею та м'ясом, сметана, свіжий кріп.</div>
+							</div>
+							<div class="card-buttons">
+								<button class="button button-primary button-add-cart">
+									<span class="button-card-text">У кошик</span>
+									<span class="button-cart-svg"></span>
+								</button>
+								<strong class="card-price-bold">180 ₴</strong>
+							</div>
+						</div>
+					</div>
+
+					<div class="card">
+						<img src="img/gusi-lebedi/ear.jpg" alt="image" class="card-image" />
+						<div class="card-text">
+							<div class="card-heading">
+								<h3 class="card-title card-title-reg">Юшка рибна</h3>
+							</div>
+							<div class="card-info">
+								<div class="ingredients">Навариста юшка з річковою рибою, картоплею, морквою та зеленню.</div>
+							</div>
+							<div class="card-buttons">
+								<button class="button button-primary button-add-cart">
+									<span class="button-card-text">У кошик</span>
+									<span class="button-cart-svg"></span>
+								</button>
+								<strong class="card-price-bold">175 ₴</strong>
+							</div>
+						</div>
+					</div>
+
+					<div class="card">
+						<img src="img/gusi-lebedi/pig-chop.jpg" alt="image" class="card-image" />
+						<div class="card-text">
+							<div class="card-heading">
+								<h3 class="card-title card-title-reg">Відбивна по-домашньому</h3>
+							</div>
+							<div class="card-info">
+								<div class="ingredients">Свинина під золотистою сирною скоринкою, зелень, томати, огірок.</div>
+							</div>
+							<div class="card-buttons">
+								<button class="button button-primary button-add-cart">
+									<span class="button-card-text">У кошик</span>
+									<span class="button-cart-svg"></span>
+								</button>
+								<strong class="card-price-bold">250 ₴</strong>
+							</div>
+						</div>
+					</div>
+
+					<div class="card">
+						<img src="img/gusi-lebedi/plov.jpg" alt="image" class="card-image" />
+						<div class="card-text">
+							<div class="card-heading">
+								<h3 class="card-title card-title-reg">Плов у казанку</h3>
+							</div>
+							<div class="card-info">
+								<div class="ingredients">Рис, шматочки м'яса, морква, часник, перець чилі, кінза та спеції.</div>
+							</div>
+							<div class="card-buttons">
+								<button class="button button-primary button-add-cart">
+									<span class="button-card-text">У кошик</span>
+									<span class="button-cart-svg"></span>
+								</button>
+								<strong class="card-price-bold">240 ₴</strong>
+							</div>
+						</div>
+					</div>
+				</div>
+			</section>
+		</div>
+	</main>
+
+	<footer class="footer">
+		<div class="container">
+			<div class="footer-block">
+				<img src="img/icon/logo.svg" alt="logo" class="logo footer-logo" />
+				<nav class="footer-nav">
+					<a href="#" class="footer-link">Ресторанам </a>
+					<a href="#" class="footer-link">Кур'єам</a>
+					<a href="#" class="footer-link">Прес-центр</a>
+					<a href="#" class="footer-link">Контакти</a>
+				</nav>
+				<div class="social-links">
+					<a href="#" class="social-link"><img src="img/social/instagram.svg" alt="instagram" /></a>
+					<a href="#" class="social-link"><img src="img/social/fb.svg" alt="facebook" /></a>
+				</div>
+			</div>
+		</div>
+	</footer>
+
+	<div class="modal modal-cart">
+		<div class="modal-dialog">
+			<div class="modal-header">
+				<h3 class="modal-title">Кошик</h3>
+				<button class="close">&times;</button>
+			</div>
+			<div class="modal-body">
+				<div class="food-row">
+					<span class="food-name">Рол вугор стандарт</span>
+					<strong class="food-price">250 ₴</strong>
+					<div class="food-counter">
+						<button class="counter-button">-</button>
+						<span class="counter">1</span>
+						<button class="counter-button">+</button>
+					</div>
+				</div>
+			</div>
+			<div class="modal-footer">
+				<span class="modal-pricetag">250 ₴</span>
+				<div class="footer-buttons">
+					<button class="button button-primary">Оформити замовлення</button>
+					<button class="button clear-cart">Скасувати</button>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<div class="modal-auth">
+		<div class="modal-dialog modal-dialog-auth">
+			<button class="close-auth">&times;</button>
+			<form id="logInForm">
+				<fieldset class="modal-body">
+					<legend class="modal-title">Авторизація</legend>
+					<label class="label-auth">
+						<span>Логін</span>
+						<input id="login" type="text">
+					</label>
+					<label class="label-auth">
+						<span>Пароль</span>
+						<input id="password" type="password">
+					</label>
+				</fieldset>
+				<div class="modal-footer">
+					<div class="footer-buttons">
+						<button class="button button-primary button-login" type="submit">Війти</button>
+					</div>
+				</div>
+			</form>
+		</div>
+	</div>
+
+	<script src="js/main.js"></script>
+</body>
+
+</html>
