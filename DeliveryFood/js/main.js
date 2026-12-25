@@ -32,10 +32,30 @@ const DB_NAME = 'DeliveryFoodDB';
 const DB_VERSION = 1;
 const ORDERS_STORE = 'orders';
 
+const ORDER_STATUSES = {
+  new: 'Нове',
+  in_progress: 'Готується',
+  done: 'Виконано',
+};
+
 let login = localStorage.getItem('login') || '';
 let cart = [];
 let allMenuCache = null;
 let searchHighlightTimer = null;
+
+function isAdmin() {
+  return login.trim().toLowerCase() === 'admin';
+}
+
+function escapeHTML(str) {
+  return String(str ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  }[ch]));
+}
 
 function openOrdersDB() {
   return new Promise((resolve, reject) => {
@@ -86,6 +106,52 @@ async function getOrdersFromDB(userLogin = '') {
   });
 }
 
+async function updateOrderStatusInDB(orderId, status) {
+  const db = await openOrdersDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(ORDERS_STORE, 'readwrite');
+    const store = tx.objectStore(ORDERS_STORE);
+    const getReq = store.get(orderId);
+
+    getReq.onsuccess = () => {
+      const record = getReq.result;
+      if (!record) {
+        reject(new Error(`Замовлення #${orderId} не знайдено`));
+        return;
+      }
+      record.status = status;
+      const putReq = store.put(record);
+      putReq.onsuccess = () => resolve(true);
+      putReq.onerror = () => reject(putReq.error);
+    };
+    getReq.onerror = () => reject(getReq.error);
+  });
+}
+
+async function deleteOrderFromDB(orderId) {
+  const db = await openOrdersDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(ORDERS_STORE, 'readwrite');
+    const store = tx.objectStore(ORDERS_STORE);
+    const request = store.delete(orderId);
+
+    request.onsuccess = () => resolve(true);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function clearOrdersInDB() {
+  const db = await openOrdersDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(ORDERS_STORE, 'readwrite');
+    const store = tx.objectStore(ORDERS_STORE);
+    const request = store.clear();
+
+    request.onsuccess = () => resolve(true);
+    request.onerror = () => reject(request.error);
+  });
+}
+
 function normalizePhone(rawPhone) {
   const digits = rawPhone.replace(/\D/g, '');
   if (digits.length === 10 && digits.startsWith('0')) {
@@ -110,13 +176,17 @@ if (cartButton && cartButton.parentElement) {
 const modalOrders = document.createElement('div');
 modalOrders.className = 'modal modal-orders';
 modalOrders.innerHTML = `
-  <div class="modal-dialog" style="max-width: 720px;">
+  <div class="modal-dialog" style="max-width: 780px;">
     <div class="modal-header">
-      <h3 class="modal-title">Мої замовлення</h3>
+      <h3 class="modal-title orders-modal-title">Мої замовлення</h3>
       <button type="button" class="close close-orders">&times;</button>
     </div>
+    <div class="orders-summary" style="display: none; padding: 12px 24px; background: #fafafa; border-bottom: 1px solid #d9d9d9; gap: 16px; flex-wrap: wrap;"></div>
     <div class="modal-body orders-body" style="max-height: 60vh; overflow-y: auto;"></div>
-    <div class="modal-footer">
+    <div class="modal-footer" style="justify-content: space-between;">
+      <div class="admin-footer-actions" style="display: none;">
+        <button type="button" class="button clear-all-orders" style="background: #ff4d4f; color: #fff; border-color: #ff4d4f;">Очистити базу замовлень</button>
+      </div>
       <div class="footer-buttons">
         <button type="button" class="button close-orders-btn">Закрити</button>
       </div>
@@ -125,39 +195,101 @@ modalOrders.innerHTML = `
 `;
 document.body.append(modalOrders);
 
+const ordersModalTitle = modalOrders.querySelector('.orders-modal-title');
+const ordersSummary = modalOrders.querySelector('.orders-summary');
 const ordersBody = modalOrders.querySelector('.orders-body');
+const adminFooterActions = modalOrders.querySelector('.admin-footer-actions');
+const clearAllOrdersButton = modalOrders.querySelector('.clear-all-orders');
+
+function renderSalesStats(orders) {
+  if (!ordersSummary || !adminFooterActions) return;
+
+  if (!isAdmin()) {
+    ordersSummary.style.display = 'none';
+    ordersSummary.innerHTML = '';
+    adminFooterActions.style.display = 'none';
+    return;
+  }
+
+  const totalOrders = orders.length;
+  const totalRevenue = orders.reduce((sum, o) => sum + Number(o.totalPrice || 0), 0);
+  const doneRevenue = orders
+    .filter((o) => o.status === 'done')
+    .reduce((sum, o) => sum + Number(o.totalPrice || 0), 0);
+  const activeCount = orders.filter((o) => o.status !== 'done').length;
+
+  ordersSummary.style.display = 'flex';
+  ordersSummary.innerHTML = `
+    <div style="font-size: 14px;"><strong>Замовлень:</strong> ${totalOrders}</div>
+    <div style="font-size: 14px;"><strong>Активних:</strong> ${activeCount}</div>
+    <div style="font-size: 14px;"><strong>Загальна сума:</strong> ${totalRevenue} ₴</div>
+    <div style="font-size: 14px;"><strong>Виконано на:</strong> ${doneRevenue} ₴</div>
+  `;
+  adminFooterActions.style.display = totalOrders > 0 ? 'flex' : 'none';
+}
 
 async function renderOrdersModal() {
   if (!ordersBody) return;
+
+  const adminMode = isAdmin();
+  if (ordersModalTitle) {
+    ordersModalTitle.textContent = adminMode
+      ? 'Панель продажів (Адміністратор)'
+      : 'Мої замовлення';
+  }
+
   ordersBody.innerHTML = '<p>Завантаження замовлень...</p>';
 
   try {
-    const orders = await getOrdersFromDB(login);
+    const orders = await getOrdersFromDB(adminMode ? '' : login);
+    renderSalesStats(orders);
+
     if (orders.length === 0) {
-      ordersBody.innerHTML = '<p>Історія замовлень порожня.</p>';
+      ordersBody.innerHTML = adminMode
+        ? '<p>У базі ще немає замовлень.</p>'
+        : '<p>Історія замовлень порожня.</p>';
       return;
     }
 
     ordersBody.innerHTML = orders
       .map((order) => {
         const itemsList = (order.items || [])
-          .map((item) => `${item.name} × ${item.count}`)
+          .map((item) => `${escapeHTML(item.name)} × ${Number(item.count || 0)}`)
           .join(', ');
         const dateStr = order.createdAt
           ? new Date(order.createdAt).toLocaleString('uk-UA')
           : '';
+        const currentStatus = order.status || 'new';
+        const statusLabel = ORDER_STATUSES[currentStatus] || currentStatus;
+
+        const adminControls = adminMode
+          ? `
+            <div style="display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap;">
+              <label style="font-size: 13px;">
+                Статус:
+                <select class="order-status-select" data-id="${order.id}" style="margin-left: 4px; padding: 4px 8px;">
+                  <option value="new" ${currentStatus === 'new' ? 'selected' : ''}>Нове</option>
+                  <option value="in_progress" ${currentStatus === 'in_progress' ? 'selected' : ''}>Готується</option>
+                  <option value="done" ${currentStatus === 'done' ? 'selected' : ''}>Виконано</option>
+                </select>
+              </label>
+              <button type="button" class="button delete-order-btn" data-id="${order.id}" style="padding: 4px 10px; font-size: 13px;">Видалити</button>
+            </div>
+          `
+          : `<div style="font-size: 13px; color: #595959; margin-top: 4px;"><strong>Статус:</strong> ${escapeHTML(statusLabel)}</div>`;
 
         return `
           <div style="border-bottom: 1px solid #d9d9d9; padding: 14px 0;">
             <div style="display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px;">
-              <strong>Замовлення №${order.id}</strong>
-              <span style="color: #8c8c8c; font-size: 13px;">${dateStr}</span>
+              <strong>Замовлення №${order.id}${adminMode ? ` · клієнт: ${escapeHTML(order.login || 'guest')}` : ''}</strong>
+              <span style="color: #8c8c8c; font-size: 13px;">${escapeHTML(dateStr)}</span>
             </div>
-            <div style="font-size: 14px; margin-bottom: 4px;"><strong>Телефон:</strong> ${order.phone}</div>
-            <div style="font-size: 14px; margin-bottom: 4px;"><strong>Адреса:</strong> ${order.address}</div>
-            ${order.comment ? `<div style="font-size: 14px; margin-bottom: 4px;"><strong>Коментар:</strong> ${order.comment}</div>` : ''}
+            <div style="font-size: 14px; margin-bottom: 4px;"><strong>Телефон:</strong> ${escapeHTML(order.phone)}</div>
+            <div style="font-size: 14px; margin-bottom: 4px;"><strong>Адреса:</strong> ${escapeHTML(order.address)}</div>
+            ${order.comment ? `<div style="font-size: 14px; margin-bottom: 4px;"><strong>Коментар:</strong> ${escapeHTML(order.comment)}</div>` : ''}
             <div style="font-size: 14px; margin-bottom: 6px;"><strong>Склад:</strong> ${itemsList}</div>
-            <div style="font-size: 15px;"><strong>Сума:</strong> ${order.totalPrice} ₴</div>
+            <div style="font-size: 15px;"><strong>Сума:</strong> ${Number(order.totalPrice || 0)} ₴</div>
+            ${adminControls}
           </div>
         `;
       })
@@ -487,6 +619,7 @@ function logOut() {
   userName.textContent = '';
   if (cartButton) cartButton.style.display = '';
   ordersButton.style.display = 'none';
+  ordersButton.textContent = 'Мої замовлення';
   modalOrders.classList.remove('is-open');
   buttonOut.removeEventListener('click', logOut);
   showRestaurants();
@@ -494,12 +627,14 @@ function logOut() {
 }
 
 function authorized() {
-  userName.textContent = login;
+  const adminMode = isAdmin();
+  userName.textContent = adminMode ? `${login} (admin)` : login;
   buttonAuth.style.display = 'none';
   buttonOut.style.display = 'flex';
   userName.style.display = 'inline';
   if (cartButton) cartButton.style.display = 'flex';
   ordersButton.style.display = 'flex';
+  ordersButton.textContent = adminMode ? 'Продажі та замовлення' : 'Мої замовлення';
   updateCartButtonBadge(false);
   buttonOut.addEventListener('click', logOut);
 }
@@ -540,12 +675,12 @@ function renderCart() {
     row.dataset.id = item.id;
 
     row.innerHTML = `
-      <span class="food-name">${item.name}</span>
+      <span class="food-name">${escapeHTML(item.name)}</span>
       <strong class="food-price">${item.price * item.count} ₴</strong>
       <div class="food-counter">
-        <button class="counter-button counter-minus" data-id="${item.id}">-</button>
+        <button class="counter-button counter-minus" data-id="${escapeHTML(item.id)}">-</button>
         <span class="counter">${item.count}</span>
-        <button class="counter-button counter-plus" data-id="${item.id}">+</button>
+        <button class="counter-button counter-plus" data-id="${escapeHTML(item.id)}">+</button>
       </div>
     `;
 
@@ -673,16 +808,16 @@ function renderRestaurantCard(partner) {
   card.dataset.kitchen = partner.kitchen;
 
   card.innerHTML = `
-    <img src="${partner.image}" alt="${partner.name}" class="card-image" />
+    <img src="${escapeHTML(partner.image)}" alt="${escapeHTML(partner.name)}" class="card-image" />
     <div class="card-text">
       <div class="card-heading">
-        <h3 class="card-title">${partner.name}</h3>
-        <span class="card-tag tag">${partner.time_of_delivery} хв</span>
+        <h3 class="card-title">${escapeHTML(partner.name)}</h3>
+        <span class="card-tag tag">${escapeHTML(partner.time_of_delivery)} хв</span>
       </div>
       <div class="card-info">
-        <div class="rating">${partner.stars}</div>
-        <div class="price">Від ${partner.price} ₴</div>
-        <div class="category">${partner.kitchen}</div>
+        <div class="rating">${escapeHTML(partner.stars)}</div>
+        <div class="price">Від ${escapeHTML(partner.price)} ₴</div>
+        <div class="category">${escapeHTML(partner.kitchen)}</div>
       </div>
     </div>
   `;
@@ -705,10 +840,10 @@ function renderRestaurantInfo(partnerData) {
 
   if (restaurantInfo) {
     restaurantInfo.innerHTML = `
-      <div class="rating">${partnerData.stars}</div>
-      <div class="price">Від ${partnerData.price} ₴</div>
-      <div class="category">${partnerData.kitchen}</div>
-      <div class="delivery-time">${partnerData.time_of_delivery} хв</div>
+      <div class="rating">${escapeHTML(partnerData.stars)}</div>
+      <div class="price">Від ${escapeHTML(partnerData.price)} ₴</div>
+      <div class="category">${escapeHTML(partnerData.kitchen)}</div>
+      <div class="delivery-time">${escapeHTML(partnerData.time_of_delivery)} хв</div>
     `;
   }
 }
@@ -721,20 +856,20 @@ function renderMenuCard(item) {
   card.dataset.price = item.price;
 
   card.innerHTML = `
-    <img src="${item.image}" alt="${item.name}" class="card-image" />
+    <img src="${escapeHTML(item.image)}" alt="${escapeHTML(item.name)}" class="card-image" />
     <div class="card-text">
       <div class="card-heading">
-        <h3 class="card-title card-title-reg">${item.name}</h3>
+        <h3 class="card-title card-title-reg">${escapeHTML(item.name)}</h3>
       </div>
       <div class="card-info">
-        <div class="ingredients">${item.description}</div>
+        <div class="ingredients">${escapeHTML(item.description)}</div>
       </div>
       <div class="card-buttons">
         <button class="button button-primary button-add-cart" style="transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.12s ease;">
           <span class="button-cart-text">У кошик</span>
           <span class="button-cart-svg"></span>
         </button>
-        <strong class="card-price-bold">${item.price} ₴</strong>
+        <strong class="card-price-bold">${escapeHTML(item.price)} ₴</strong>
       </div>
     </div>
   `;
@@ -778,15 +913,60 @@ async function openRestaurant(card) {
 
 ordersButton.addEventListener('click', toggleModalOrders);
 
-modalOrders.addEventListener('click', function (event) {
+modalOrders.addEventListener('click', async function (event) {
   if (
     event.target === modalOrders ||
     event.target.closest('.close-orders') ||
     event.target.closest('.close-orders-btn')
   ) {
     toggleModalOrders();
+    return;
+  }
+
+  const deleteBtn = event.target.closest('.delete-order-btn');
+  if (deleteBtn && isAdmin()) {
+    const orderId = Number(deleteBtn.dataset.id);
+    if (!Number.isFinite(orderId)) return;
+    try {
+      await deleteOrderFromDB(orderId);
+      await renderOrdersModal();
+    } catch (error) {
+      console.error(error);
+      alert('Не вдалося видалити замовлення.');
+    }
   }
 });
+
+modalOrders.addEventListener('change', async function (event) {
+  const select = event.target.closest('.order-status-select');
+  if (!select || !isAdmin()) return;
+
+  const orderId = Number(select.dataset.id);
+  if (!Number.isFinite(orderId)) return;
+
+  try {
+    await updateOrderStatusInDB(orderId, select.value);
+    await renderOrdersModal();
+  } catch (error) {
+    console.error(error);
+    alert('Не вдалося оновити статус замовлення.');
+  }
+});
+
+if (clearAllOrdersButton) {
+  clearAllOrdersButton.addEventListener('click', async function () {
+    if (!isAdmin()) return;
+    if (!confirm('Видалити всі замовлення з бази DeliveryFoodDB?')) return;
+
+    try {
+      await clearOrdersInDB();
+      await renderOrdersModal();
+    } catch (error) {
+      console.error(error);
+      alert('Не вдалося очистити базу замовлень.');
+    }
+  });
+}
 
 if (inputSearch) {
   inputSearch.addEventListener('keydown', function (event) {
